@@ -31,7 +31,8 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - name: Install Android platform 34
-        run: "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+        run: |
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
