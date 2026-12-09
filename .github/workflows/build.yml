@@ -42,11 +42,12 @@ jobs:
       - name: Generate launcher icons
         run: |
           SRC="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+          for d in mdpi hdpi xhdpi xxhdpi; do
             mkdir -p "app/src/main/res/mipmap-$d"
             cp "$SRC" "app/src/main/res/mipmap-$d/ic_launcher.png"
             cp "$SRC" "app/src/main/res/mipmap-$d/ic_launcher_round.png"
           done
+          cp "$SRC" "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"
 
       - name: Build APK
         run: gradle assembleDebug --no-daemon --stacktrace
