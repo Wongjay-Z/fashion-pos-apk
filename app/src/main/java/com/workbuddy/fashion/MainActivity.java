@@ -10,10 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
-import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.View;
-import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -24,9 +21,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -45,7 +39,7 @@ import java.util.Locale;
  * 服装管理 APK 壳
  * - WebView 加载线上网页，禁用缓存 + 拦截 sw.js，实现"改链接/改网页即迭代"
  * - 原生桥接相机/相册，绕开小米浏览器 PWA 拍照失效的坑
- * - 深紫启动遮罩与网页内加载页无缝衔接，无系统原生 splash
+ * - 不绘制原生启动遮罩，直接由网页内加载动画接管，无重复启动画面
  */
 public class MainActivity extends Activity {
 
@@ -56,7 +50,6 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA_PERM = 1002;
 
     private WebView webView;
-    private View splash;
     private ValueCallback<Uri[]> filePathCallback;
     private Uri cameraPhotoUri;
 
@@ -76,42 +69,15 @@ public class MainActivity extends Activity {
         webView = new WebView(getApplicationContext());
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // 与窗口背景同色，网页加载动画出现前不闪白屏；不再叠加原生图标+文字遮罩
+        webView.setBackgroundColor(Color.parseColor("#160b2e"));
         root.addView(webView);
-
-        splash = buildSplash();
-        root.addView(splash, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
 
         setupWebView();
         requestCameraPermission();
         webView.loadUrl(APP_URL);
-    }
-
-    /** 原生启动遮罩：深紫底 + 图标 + 应用名，衔接网页内加载页 */
-    private View buildSplash() {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(Color.parseColor("#160b2e"));
-
-        ImageView im = new ImageView(this);
-        im.setImageResource(R.mipmap.ic_launcher);
-        int size = dp(96);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.bottomMargin = dp(20);
-        im.setLayoutParams(lp);
-
-        TextView tv = new TextView(this);
-        tv.setText(R.string.app_name);
-        tv.setTextColor(Color.parseColor("#EDE9FE"));
-        tv.setTextSize(18);
-        tv.setGravity(Gravity.CENTER);
-
-        box.addView(im);
-        box.addView(tv);
-        return box;
     }
 
     private void setupWebView() {
@@ -131,11 +97,6 @@ public class MainActivity extends Activity {
         }
 
         webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                hideSplash();
-            }
-
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 // 阻断 Service Worker 脚本注册，避免 SW 缓存挡住线上更新
@@ -187,19 +148,6 @@ public class MainActivity extends Activity {
                         request.grant(request.getResources());
                     }
                 });
-            }
-        });
-    }
-
-    private void hideSplash() {
-        if (splash == null || splash.getParent() == null) return;
-        splash.animate().alpha(0f).setDuration(300).withEndAction(new Runnable() {
-            @Override
-            public void run() {
-                if (splash != null && splash.getParent() != null) {
-                    ((ViewGroup) splash.getParent()).removeView(splash);
-                }
-                splash = null;
             }
         });
     }

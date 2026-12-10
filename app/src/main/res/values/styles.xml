@@ -5,5 +5,9 @@
         <item name="android:statusBarColor">#160b2e</item>
         <item name="android:navigationBarColor">#160b2e</item>
         <item name="android:windowNoTitle">true</item>
+        <!-- Android 12+ 系统启动画面压成纯深紫 + 透明图标，由网页内加载动画接管 -->
+        <item name="android:windowSplashScreenBackground">#160b2e</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_transparent</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 </resources>

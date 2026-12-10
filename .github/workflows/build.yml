@@ -41,20 +41,13 @@ jobs:
 
       - name: Generate launcher icons
         run: |
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do mkdir -p "app/src/main/res/mipmap-$d"; done
           SRC="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
-          if curl -fsSL --max-time 30 "https://fashion-pos-ledger.app.workbuddy.host/icon-512.png?sharecode=RXNVB4WDNW&v=37" -o /tmp/icon512.png && [ -s /tmp/icon512.png ]; then
-            cp /tmp/icon512.png "$SRC"
-            echo "Using live icon from server"
-          else
-            convert -size 512x512 xc:'#160b2e' "$SRC"
-            echo "Using fallback icon"
-          fi
-          for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            name="${pair%%:*}"; size="${pair##*:}"
-            convert "$SRC" -resize "${size}x${size}!" "app/src/main/res/mipmap-$name/ic_launcher.png"
-            convert "$SRC" -resize "${size}x${size}!" "app/src/main/res/mipmap-$name/ic_launcher_round.png"
+          for d in mdpi hdpi xhdpi xxhdpi; do
+            mkdir -p "app/src/main/res/mipmap-$d"
+            cp "$SRC" "app/src/main/res/mipmap-$d/ic_launcher.png"
+            cp "$SRC" "app/src/main/res/mipmap-$d/ic_launcher_round.png"
           done
+          cp "$SRC" "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"
 
       - name: Build APK
         run: gradle assembleDebug --no-daemon --stacktrace
@@ -66,10 +59,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1
-          name: 服装管理 APK (v1)
+          name: 服装管理 APK (v1.1)
           body: |
-            服装管理 WebView 壳 APK。安装一次，之后网页更新会自动生效，无需重装。
-            下载 fashion-pos.apk 安装到手机。
+            服装管理 WebView 壳 APK v1.1：新图标、去掉原生启动画面，直接使用网页加载动画；安装一次，之后网页更新会自动生效，无需重装。
+            下载 fashion-pos.apk 安装到手机（可直接覆盖旧版）。
           files: fashion-pos.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
