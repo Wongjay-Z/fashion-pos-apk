@@ -42,6 +42,7 @@ jobs:
       - name: Generate launcher icons
         run: |
           SRC="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+          base64 -d app/icon-512.b64 > "$SRC"
           for d in mdpi hdpi xhdpi xxhdpi; do
             mkdir -p "app/src/main/res/mipmap-$d"
             cp "$SRC" "app/src/main/res/mipmap-$d/ic_launcher.png"
