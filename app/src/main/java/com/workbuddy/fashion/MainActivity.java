@@ -20,6 +20,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
@@ -92,6 +93,15 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE); // 关键：每次取线上最新，改网页即迭代
         s.setUserAgentString(s.getUserAgentString() + " FashionPosAndroid/1.0");
+        // 供网页调用：关闭应用（返回键两次退出）
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void finishApp() {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { finish(); }
+                });
+            }
+        }, "Android");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
@@ -236,8 +246,13 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK && webView.canGoBack()) {
-            webView.goBack();
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            // 交给网页处理：有弹层则关闭弹层，主界面两次返回才退出
+            try {
+                webView.evaluateJavascript("window.__appBack && window.__appBack();", null);
+            } catch (Exception e) {
+                return super.onKeyDown(keyCode, event);
+            }
             return true;
         }
         return super.onKeyDown(keyCode, event);
