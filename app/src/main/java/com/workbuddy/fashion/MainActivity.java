@@ -3,6 +3,7 @@ package com.workbuddy.fashion;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -11,6 +12,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.os.Environment;
 import android.view.KeyEvent;
 import android.view.Window;
 import android.webkit.PermissionRequest;
@@ -33,6 +35,7 @@ import androidx.core.content.FileProvider;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -50,6 +53,7 @@ public class MainActivity extends Activity {
     private static final String APP_HOST = "fashion-pos-ledger.app.workbuddy.host";
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_CAMERA_PERM = 1002;
+    private static final int REQ_STORAGE_PERM = 1003;
 
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -79,6 +83,7 @@ public class MainActivity extends Activity {
 
         setupWebView();
         requestCameraPermission();
+        requestStoragePermission();
         webView.loadUrl(APP_URL);
     }
 
@@ -101,6 +106,11 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() { finish(); }
                 });
+            }
+            // v56.9：网页点导出时调用，把完整备份文本写入手机「下载」目录，绕开剪贴板 5000 字限制
+            @JavascriptInterface
+            public String saveBackup(String text, String name) {
+                return writeBackup(text, name);
             }
         }, "Android");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -143,8 +153,18 @@ public class MainActivity extends Activity {
                 filePathCallback = cb;
                 cameraPhotoUri = null;
                 boolean capture = params.isCaptureEnabled();
+                String[] accept = params.getAcceptTypes();
+                boolean wantsFile = false;
+                if (accept != null) {
+                    for (String a : accept) {
+                        String al = (a == null) ? "" : a.toLowerCase();
+                        if (al.contains("json") || al.contains("text/plain") || al.contains("*/*")) { wantsFile = true; break; }
+                    }
+                }
                 if (capture) {
                     openCamera();
+                } else if (wantsFile) {
+                    openFilePicker();
                 } else {
                     openGallery();
                 }
@@ -161,6 +181,56 @@ public class MainActivity extends Activity {
                 });
             }
         });
+    }
+
+    private void requestStoragePermission() {
+        if (Build.VERSION.SDK_INT < 29
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE_PERM);
+        }
+    }
+
+    private String writeBackup(String text, String name) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                cv.put(MediaStore.Downloads.MIME_TYPE, "application/json");
+                cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) return "ERR:insert failed";
+                OutputStream os = getContentResolver().openOutputStream(uri);
+                if (os == null) return "ERR:open stream";
+                os.write(text.getBytes("UTF-8"));
+                os.flush();
+                os.close();
+                return "OK:" + name;
+            } else {
+                File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                if (!dir.exists()) dir.mkdirs();
+                File f = new File(dir, name);
+                java.io.FileOutputStream fos = new java.io.FileOutputStream(f);
+                fos.write(text.getBytes("UTF-8"));
+                fos.flush();
+                fos.close();
+                return "OK:" + f.getAbsolutePath();
+            }
+        } catch (Exception e) {
+            return "ERR:" + e.getMessage();
+        }
+    }
+
+    private void openFilePicker() {
+        Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+        pick.setType("*/*");
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(pick, REQ_FILE_CHOOSER);
+        } catch (Exception e) {
+            cancelChooser();
+        }
     }
 
     private void requestCameraPermission() {
@@ -242,6 +312,11 @@ public class MainActivity extends Activity {
                 } else if (data.getData() != null) {
                     results = new Uri[]{data.getData()};
                 }
+            }
+        }
+        if (results != null) {
+            for (Uri u : results) {
+                try { grantUriPermission(getPackageName(), u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
             }
         }
         if (filePathCallback != null) filePathCallback.onReceiveValue(results);
