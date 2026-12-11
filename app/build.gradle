@@ -10,8 +10,25 @@ android {
         applicationId 'com.workbuddy.fashion.pos2'
         minSdk 21
         targetSdk 34
-        versionCode 3
-        versionName '1.2'
+        versionCode 10
+        versionName '1.5-file'
+    }
+
+    // 一次构建两个同签名包：legacy 覆盖旧版(com.workbuddy.fashion.pos, 保数据)，coexist 共存版(pos2)
+    flavorDimensions 'edition'
+    productFlavors {
+        legacy {
+            dimension 'edition'
+            applicationId 'com.workbuddy.fashion.pos'
+            versionCode 10
+            versionName '1.5-file'
+        }
+        coexist {
+            dimension 'edition'
+            applicationId 'com.workbuddy.fashion.pos2'
+            versionCode 10
+            versionName '1.5-file'
+        }
     }
 
     signingConfigs {
