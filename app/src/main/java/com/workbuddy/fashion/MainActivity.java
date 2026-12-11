@@ -2,6 +2,7 @@ package com.workbuddy.fashion;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -200,8 +201,11 @@ public class MainActivity extends Activity {
         Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
         pick.setType("image/*");
         pick.addCategory(Intent.CATEGORY_OPENABLE);
+        // 关键：让系统相册进入「多选（圆圈勾选）」模式，网页 input 已带 multiple
+        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try {
-            startActivityForResult(Intent.createChooser(pick, "选择照片"), REQ_FILE_CHOOSER);
+            // 直接启动，不用 createChooser：部分机型 chooser 会丢掉多选标志
+            startActivityForResult(pick, REQ_FILE_CHOOSER);
         } catch (Exception e) {
             cancelChooser();
         }
@@ -228,8 +232,16 @@ public class MainActivity extends Activity {
         if (resultCode == RESULT_OK) {
             if (cameraPhotoUri != null) {
                 results = new Uri[]{cameraPhotoUri};
-            } else if (data != null && data.getData() != null) {
-                results = new Uri[]{data.getData()};
+            } else if (data != null) {
+                // 多选：从 ClipData 读取全部选中的图片 Uri
+                ClipData clip = data.getClipData();
+                if (clip != null && clip.getItemCount() > 0) {
+                    int n = clip.getItemCount();
+                    results = new Uri[n];
+                    for (int i = 0; i < n; i++) results[i] = clip.getItemAt(i).getUri();
+                } else if (data.getData() != null) {
+                    results = new Uri[]{data.getData()};
+                }
             }
         }
         if (filePathCallback != null) filePathCallback.onReceiveValue(results);
