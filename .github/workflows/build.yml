@@ -54,7 +54,10 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk fashion-pos.apk
+        run: |
+          cp app/build/outputs/apk/legacy/debug/app-legacy-debug.apk fashion-pos-legacy.apk
+          cp app/build/outputs/apk/coexist/debug/app-coexist-debug.apk fashion-pos-coexist.apk
+          cp app/build/outputs/apk/coexist/debug/app-coexist-debug.apk fashion-pos.apk
 
       - name: Release APK
         uses: softprops/action-gh-release@v2
@@ -62,9 +65,14 @@ jobs:
           tag_name: v1
           name: 服装管理 APK (v1.1)
           body: |
-            服装管理 WebView 壳 APK v1.1：新图标、去掉原生启动画面，直接使用网页加载动画；安装一次，之后网页更新会自动生效，无需重装。
-            下载 fashion-pos.apk 安装到手机（可直接覆盖旧版）。
-          files: fashion-pos.apk
+            服装管理 WebView 壳 v1.5 文件版：支持备份一键存到手机「下载」目录、从 .json 文件恢复，绕开剪贴板 5000 字限制。
+            - fashion-pos-legacy.apk：旧包名版，直接覆盖你的旧版（数据保留），用来导出备份文件
+            - fashion-pos-coexist.apk：共存版(pos2)，可与旧版同时安装，用来导入备份文件
+            - fashion-pos.apk：同共存版（兼容旧下载链接）
+          files: |
+            fashion-pos.apk
+            fashion-pos-legacy.apk
+            fashion-pos-coexist.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -72,5 +80,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fashion-pos-apk
-          path: fashion-pos.apk
+          path: |
+            fashion-pos.apk
+            fashion-pos-legacy.apk
+            fashion-pos-coexist.apk
           retention-days: 90
